@@ -63,6 +63,27 @@ def modules():
     return out
 
 
+def check_package(manifest, files):
+    """门禁：Options 为空或 Include 指向不存在的目录时，管理器会静默部署 0 个文件。"""
+    options = manifest.get("Options")
+    if not isinstance(options, list) or not options:
+        raise SystemExit("manifest: Options must be a non-empty list")
+    for option in options:
+        include = option.get("Include")
+        if not isinstance(include, list) or not include:
+            raise SystemExit("manifest: Options[].Include must be a non-empty list")
+        for folder in include:
+            prefix = folder.rstrip("/") + "/"
+            if not any(path.startswith(prefix) for path in files):
+                raise SystemExit("manifest: Include %r matches no file in the zip" % folder)
+    required = ("Addon/" + A.ARCHIVE_NAME,
+                "Addon/" + A.ARCHIVE_NAME + ".stream",
+                "Addon/" + A.ARCHIVE_NAME + ".gpu_resources")
+    missing = [name for name in required if name not in files]
+    if missing:
+        raise SystemExit("package is missing: " + ", ".join(missing))
+
+
 def build(output):
     ver = version()
     entry = declared(NAME, body(os.path.join(MOD_DIR, "addon", "entry.lua")))
@@ -73,14 +94,21 @@ def build(output):
         resources[NAME + "/" + suffix] = A.envelope(source)
     archive = A.make_archive(resources)
 
-    # Options 只是管理器用来分组/展示的元数据，不是部署必需：实测去掉后仍可正常部署，
-    # 所以包里不再写；组件就是根目录下的 Addon/。
+    # Arsenal / HD2MM 部署时遍历 Options[].Include 决定复制哪些目录；
+    # 缺了它 → 待复制列表为空 → 日志写 "0 files copied" 但仍标 deployed。
+    # 所以 Options 不是可选元数据，必须写，且 Include 要和 zip 里的目录名一致。
     manifest = {
         "Version": 1,
         "Guid": GUID,
         "Name": DISPLAY,
         "Author": "Reroll24",
         "Description": DESCRIPTION,
+        "Options": [{
+            "Name": DISPLAY,
+            "Description": "过场动画倍速与跳过。设置：ESC → MOD 设置 → Skip Wait / 跳过人生"
+                           "（6 节 19 项）。",
+            "Include": ["Addon"],
+        }],
     }
 
     files = {
@@ -93,6 +121,8 @@ def build(output):
     for doc in ("README.md", "LICENSE", "NOTICE", "CHANGELOG.md"):
         with io.open(os.path.join(MOD_DIR, doc), "rb") as fh:
             files[doc] = fh.read()
+
+    check_package(manifest, files)
     out = os.path.abspath(output)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as zf:

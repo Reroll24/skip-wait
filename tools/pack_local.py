@@ -15,7 +15,7 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 MOD_DIR = os.path.abspath(os.path.join(HERE, ".."))
 FOLDER = "skip_wait"
-SKIP_DIRS = ("tests", "tools", "addon", "dist", ".git")
+SKIP_DIRS = ("tests", "tools", "addon", "dist", "assets", ".git")
 SKIP_FILES = ("HANDOFF.md", ".gitignore")
 # 发布页文案只留本地（docs/nexus*、docs/ayaka*），不进发布包
 SKIP_PREFIXES = ("docs/nexus", "docs/ayaka")

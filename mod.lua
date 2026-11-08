@@ -3,7 +3,7 @@
 -- 安装：把整个文件夹放进 %LOCALAPPDATA%\MDL\Helldivers2\Mods\skip_wait（见 README 的 B 路线）
 local ctx = ...
 
-local VERSION = '0.12.2-beta.1'
+local VERSION = '0.12.2-beta.2'
 local DIR = (type(ctx) == 'table' and type(ctx.dir) == 'string' and ctx.dir ~= '') and ctx.dir or '.'
 
 -- MDL3 用「注册脚本的 chunk 源路径」给 mod 选项归组，格式是 mods/<作者>/<mod>/<文件>。

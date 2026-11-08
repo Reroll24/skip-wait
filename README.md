@@ -3,7 +3,7 @@
 适配 **MDL3** 的《绝地潜兵 2》过场动画跳过脚本（Lua），为每一段过场提供独立的倍速与「跳过」开关。
 An MDL3-compatible Lua mod for *Helldivers 2* that speeds up or skips cutscenes, with a separate speed and skip toggle for each segment.
 
-> **状态 / Status: 测试版 beta `0.12.2-beta.1`**（构建于 2026-11-06）
+> **状态 / Status: 测试版 beta `0.12.2-beta.2`**（构建于 2026-11-06）
 > ⚠️ **早期预览版 / early preview**：各方面仍在优化，可能有 bug，有问题请[反馈](#反馈与日志--reporting)。
 > 英文内容为翻译，可能有不准确之处。 / The English text is a translation and may be imprecise.
 

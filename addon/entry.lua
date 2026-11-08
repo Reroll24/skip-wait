@@ -3,7 +3,7 @@
 -- 本地 mod 版入口在 mod.lua；这里是同一套检测器的单资源入口，模块由打包器放在
 -- mods/Reroll24/skip_wait/<core_log 之类> 里，用 require 取回。
 local NAME = 'mods/Reroll24/skip_wait'
-local VERSION = '0.12.2-beta.1'
+local VERSION = '0.12.2-beta.2'
 
 local function log_path()
     local base = os.getenv('LOCALAPPDATA')
