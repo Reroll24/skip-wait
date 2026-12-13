@@ -23,10 +23,19 @@ function M.new(sr, log, now)
 
     function self.get_rate() return self.rate end
 
+    -- 当前倍速是为什么加上去的（给屏幕提示用；None = 没人在加速）
+    function self.get_reason() return self.rate > 1 and self.reason or nil end
+
     function self.set_rate(value, why)
-        if self.broken or value == self.rate then return end
+        if self.broken then return end
+        if value == self.rate then
+            -- 倍率没变也要更新原因：8x 从登录段交到 FTL 时，屏幕提示要跟着换
+            self.reason = (value > 1) and (why or self.reason) or nil
+            return
+        end
         if not write(value) then return end
         self.rate = value
+        self.reason = value > 1 and (why or '?') or nil
         self.log.fmt('RATE x%s (%s)', tostring(value), why or '?')
     end
 

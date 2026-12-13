@@ -25,7 +25,7 @@ GUID = "8f5a3c61-7d2e-4b9a-9c41-2f6d1e8a3b57"
 DISPLAY = "Skip Wait / 跳过人生"
 DESCRIPTION = ("适配 MDL3 的过场动画跳过脚本（Lua）：可倍速跳过进入舰桥、FTL 跃迁、冷冻舱解冻、"
                "空降舱进出、空投发射的舰桥推进、任务结算与回船电梯等过场，并为每段提供独立的倍速与跳过选项。"
-               "测试版。需要 MDL3 3.0.0-dev.x（addon 运行环境，写法沿用 HD2-Addon 规范）。")
+               "需要 MDL3 3.0.0-dev.x（addon 运行环境，写法沿用 HD2-Addon 规范）。")
 
 
 def version():
@@ -106,7 +106,7 @@ def build(output):
         "Options": [{
             "Name": DISPLAY,
             "Description": "过场动画倍速与跳过。设置：ESC → MOD 设置 → Skip Wait / 跳过人生"
-                           "（6 节 19 项）。",
+                           "（7 节 24 项）。",
             "Include": ["Addon"],
         }],
     }
@@ -121,6 +121,11 @@ def build(output):
     for doc in ("README.md", "LICENSE", "NOTICE", "CHANGELOG.md"):
         with io.open(os.path.join(MOD_DIR, doc), "rb") as fh:
             files[doc] = fh.read()
+    # README 顶部引用了这张横幅；assets/ 整目录不进包，只单独带它，免得包里的 README 是破图。
+    banner = os.path.join(MOD_DIR, "assets", "banner-1920x1080.png")
+    if os.path.isfile(banner):
+        with io.open(banner, "rb") as fh:
+            files["assets/banner-1920x1080.png"] = fh.read()
 
     check_package(manifest, files)
     out = os.path.abspath(output)

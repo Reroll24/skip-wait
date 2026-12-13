@@ -8,10 +8,15 @@
 -- 窗口按游戏秒计（和 hellpod_exit 同一套算法），8 游戏秒兜底。
 local M = {}
 
-local MAP_FOV = 1.2       -- 投放地图镜头（实测 1.222）
+local MAP_FOV = 1.2       -- 投放地图镜头（实测 1.222）；绝对值可以：该镜头游戏写死，不随玩家 FOV 设置变
 local BACK_FOV = 1.15     -- 低于它就算离开了投放地图（正常 1.134、舱内特写 0.698）
-local RUN = 8.0           -- 舰桥推进约 6~7 游戏秒，留余量；到点必停
+local RUN = 15.0          -- 舰桥推进实测 6~7 游戏秒起步、有时更长；到点必停（launch 世界出现会更早收）
 local AWAY_SECONDS = 0.3  -- 姿态离开 17 持续这么久才认定是「取消」
+local ARM_STABLE = 0.3    -- 投放地图要连续存在这么久才武装（秒）：地图世界会闪，见 poll 注释
+local GONE_STABLE = 0.5   -- 地图要连续消失这么久才算「点了确认」（秒）
+local POD_STILL = 2.0     -- 舱内镜头静止这么久 = 停在选择/待发画面（秒）
+local CAM_MOVE_METERS = 0.05 -- 一帧位移超过这个米数算「镜头在动」
+local CAM_MOVE_SECONDS = 0.2 -- 镜头要连续动这么久才算推镜开始（秒）
 
 local POD_ENTER, POD_EXIT, POD_IN, NORMAL = 15, 16, 17, 36
 
@@ -23,6 +28,8 @@ function M.new(settings, log)
         self.stage, self.seen_map, self.away = nil, false, nil
         self.run, self.started, self.last_now = 0, nil, nil
         self.last_key, self.last_posture, self.last_log = nil, nil, nil
+        self.on_map_since, self.gone_since, self.latched = nil, nil, false
+        self.cam_armed, self.cam_since = false, nil
     end
 
     local function our_posture(snap)
@@ -51,6 +58,9 @@ function M.new(settings, log)
         self.log.fmt('HELLPOD DROP over (%s, %d game s / %.1f s real)',
                      why, math.floor((self.run or 0) + 0.5), snap.now - (self.started or snap.now))
         self.reset()
+        -- 同一次舱内停留不再重新武装：地图世界会闪、fov 也会抖，不锁住就会
+        -- 「武装 → 立刻判确认 → 加速 8 游戏秒 → 再武装」地空转（实机 00:39 连转十几次）。
+        self.latched = true
     end
 
     function self.poll(snap)
@@ -75,17 +85,46 @@ function M.new(settings, log)
         local mine = our_posture(snap)
         local fov = snap.cam_fov
 
+        -- 这次舱内停留已经开过一段了：等离开舱位（或整段场景结束）才允许重新武装
+        if self.latched then
+            if mine == POD_IN or mine == POD_ENTER then return nil end
+            self.latched = false
+        end
+
+        -- 投放地图**只看相机 FOV**（实测地图上是 1.222、确认后掉到 0.698）。
+        -- 之前用「带 mapfloor 的小世界」判，实机发现那个世界是常驻的：确认之后它还在，
+        -- 于是「地图关了」永远不成立，检测器武装上却从不发射（00:49 就是这样）。
+        local on_map = fov and fov >= MAP_FOV
+        if on_map then
+            self.on_map_since = self.on_map_since or now
+            self.gone_since = nil
+        else
+            self.on_map_since = nil
+            self.gone_since = self.gone_since or now
+        end
+
+        -- 第二条路（不依赖投放地图）：在舱里停住（镜头静 ≥ 2 秒），然后在推送镜时镜头会开始动。
+        -- 实测舱内静止 move=0.000、推镜时 0.12~0.75 米/帧，分得很开。
+        local cam_moving = (snap.cam_move or 0) > CAM_MOVE_METERS
+        if cam_moving then self.cam_since = self.cam_since or now else self.cam_since = nil end
+        local cam_run = self.cam_since and (now - self.cam_since) >= CAM_MOVE_SECONDS
+
         if self.stage == nil then
-            -- 人在舱里、镜头在投放地图上：武装，等玩家点确认
-            if mine == POD_IN and fov and fov >= MAP_FOV then
+            -- 人在舱里、投放地图开稳了才武装，然后等玩家点确认
+            if mine == POD_IN and self.on_map_since and now - self.on_map_since >= ARM_STABLE then
                 self.stage, self.seen_map = 'armed', true
                 self.log.fmt('HELLPOD DROP armed (drop map, fov %s)', fov_text(fov))
+            elseif mine == POD_IN and snap.cam_still and snap.cam_still >= POD_STILL then
+                self.stage, self.cam_armed = 'armed', true
+                self.log.fmt('HELLPOD DROP armed (pod idle, cam still %.1f s)', snap.cam_still)
             end
             return nil
         end
 
         if self.stage == 'armed' then
-            if fov and fov < BACK_FOV then
+            -- 只有当「地图确实开过」时，地图消失才算确认；走镜头那条路时 seen_map 是 false
+            local map_gone = self.seen_map and self.gone_since and now - self.gone_since >= GONE_STABLE
+            if map_gone or (self.cam_armed and cam_run) then
                 self.stage, self.started = 'run', now
                 self.run, self.last_now, self.away = 0, now, nil
                 self.last_key, self.last_posture, self.last_log = nil, nil, nil

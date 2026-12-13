@@ -15,10 +15,12 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 MOD_DIR = os.path.abspath(os.path.join(HERE, ".."))
 FOLDER = "skip_wait"
-SKIP_DIRS = ("tests", "tools", "addon", "dist", "assets", ".git")
-SKIP_FILES = ("HANDOFF.md", ".gitignore")
-# 发布页文案只留本地（docs/nexus*、docs/ayaka*），不进发布包
-SKIP_PREFIXES = ("docs/nexus", "docs/ayaka")
+# docs 整目录都不进发布包：里面只有面向仓库读者的文档，玩家不需要；
+# 其中 docs/local/ 是本地研究笔记，更不能发出去。
+SKIP_DIRS = ("tests", "tools", "addon", "dist", "assets", ".git", "docs", ".docs-local-backup")
+SKIP_FILES = ("HANDOFF.md", "AGENTS.md", ".gitignore")
+# README 顶部引用了这张横幅；assets/ 整目录不进包，只单独带它，免得包里的 README 是破图。
+EXTRA_FILES = ("assets/banner-1920x1080.png",)
 
 
 def version():
@@ -38,9 +40,11 @@ def collect():
                 continue
             path = os.path.join(folder, name)
             rel = os.path.relpath(path, MOD_DIR).replace("\\", "/")
-            if any(rel.startswith(prefix) for prefix in SKIP_PREFIXES):
-                continue
             out.append((FOLDER + "/" + rel, path))
+    for extra in EXTRA_FILES:
+        path = os.path.join(MOD_DIR, extra)
+        if os.path.isfile(path):
+            out.append((FOLDER + "/" + extra, path))
     return sorted(out)
 
 

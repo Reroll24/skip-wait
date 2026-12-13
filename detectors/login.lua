@@ -14,8 +14,11 @@ local M = {}
 local WIDE_RATIO = 0.85     -- 相对本场最宽视角，超过就算「已经变宽」
 local NARROW_RATIO = 0.55   -- 低于这个比例算「镜头收窄」
 local WALK_GRACE = 0.6      -- 进入走桥段后至少观察这么久才认「变宽」（游戏秒）
-local WALK_CAP = 4          -- 走桥段最多加速的游戏秒数（原版这段 3~5 秒）
-local GAME_CAP = 12         -- 整段（外景 + 走桥）最多加速的游戏秒数
+local NARROW_HOLD = 2       -- 姿态已正常、镜头还窄着：最多再等这么多游戏秒（实测差约 2 秒）
+local WALK_CAP = 12         -- 没收到窄时：走桥段最多加速 12 游戏秒（8x 下约 1.5 真实秒）
+local WALK_CAP_NARROW = 20  -- 镜头还收窄着就说明过场没结束，这时候放宽，等它自己变宽
+local GAME_CAP = 16         -- 整段（外景 + 走桥）没收到窄时的上限
+local GAME_CAP_NARROW = 24  -- 收窄期间的整段上限
 
 function M.new(settings, log)
     local self = { id = 'login', priority = 80, scene = nil, settings = settings, log = log }
@@ -51,10 +54,20 @@ function M.new(settings, log)
 
         local fov = snap.cam_fov
         if fov and fov > sc.fov_max then sc.fov_max = fov end
-        if fov and sc.fov_max > 0 and fov < sc.fov_max * NARROW_RATIO then sc.narrowed = true end
+        -- 收窄是一次性事件：记下来才能知道「先窄后宽」这条判据到底有没有机会成立
+        if fov and sc.fov_max > 0 and fov < sc.fov_max * NARROW_RATIO and not sc.narrowed then
+            sc.narrowed = true
+            self.log.fmt('LOGIN saw narrow phase (fov %.3f of %.3f)', fov, sc.fov_max)
+        end
 
-        if not instant and sc.game > GAME_CAP then
-            self.log.fmt('LOGIN stop (cap %ds game time)', GAME_CAP)
+        -- 收窄本身就能证明过场还没结束：这时候给宽预算，让「镜头变宽」这条真判据自己收工，
+        -- 而不是被兜底上限提前掐掉（实测停的那一刻 fov 还是 0.349，0.2 秒后就变宽了）。
+        local walk_cap = sc.narrowed and WALK_CAP_NARROW or WALK_CAP
+        local game_cap = sc.narrowed and GAME_CAP_NARROW or GAME_CAP
+
+        if not instant and sc.game > game_cap then
+            self.log.fmt('LOGIN stop (cap %ds game time) fov %.3f of %.3f narrowed=%s normal=%d avatars=%d',
+                         game_cap, fov or 0, sc.fov_max, tostring(sc.narrowed), snap.normal, snap.avatars)
             self.reset(); return nil
         end
 
@@ -63,8 +76,9 @@ function M.new(settings, log)
             if snap.units > 1000 then
                 sc.walk_at = now
                 sc.walk_game = sc.game
-                self.log.fmt('LOGIN walk to the bridge (ship up, %.1f s game time, fov %.3f of %.3f)',
-                             sc.walk_game, fov or 0, sc.fov_max)
+                self.log.fmt('LOGIN walk to the bridge (ship up, %.1f s game time, fov %.3f of %.3f) avatars=%d ours=%s',
+                             sc.walk_game, fov or 0, sc.fov_max, snap.avatars,
+                             snap.ours_posture ~= nil and tostring(snap.ours_posture) or 'nil')
             elseif not d or d.index ~= snap.main_index then
                 self.log.write('LOGIN stop (outside shot gone)')
                 self.reset(); return nil
@@ -83,7 +97,8 @@ function M.new(settings, log)
             -- jump 模式的兜底：走桥段最多再跳这么多帧，额度用完后别继续按 8x 播
             sc.walk_frames = sc.walk_frames + 1
             if sc.walk_frames > 40 then
-                self.log.fmt('LOGIN stop (instant walk %d frames)', sc.walk_frames)
+                self.log.fmt('LOGIN stop (instant walk %d frames) fov %.3f of %.3f narrowed=%s normal=%d',
+                             sc.walk_frames, fov or 0, sc.fov_max, tostring(sc.narrowed), snap.normal)
                 self.reset(); return nil
             end
         end
@@ -93,24 +108,47 @@ function M.new(settings, log)
         if since_walk >= WALK_GRACE then
             -- 1. 镜头回到宽角（比例判据；不要求之前一定见过 narrow）
             if wide then
-                self.log.fmt('LOGIN stop (camera wide again, fov %.3f of %.3f)', fov, sc.fov_max)
+                self.log.fmt('LOGIN stop (camera wide again, fov %.3f of %.3f) narrowed=%s normal=%d avatars=%d',
+                             fov, sc.fov_max, tostring(sc.narrowed), snap.normal, snap.avatars)
                 self.reset(); return nil
             end
-            -- 2. 姿态回到 36（normal）且镜头已经很宽：玩家已经能操作了
-            if snap.normal > 0 then
+            -- 2. 我们自己的姿态恢复正常：玩家已经能操作了。
+            -- 比「任意人有姿态 36」可靠得多——36 常常只出现在队友身上；
+            -- 而且它不依赖镜头有没有收窄（有些局登录过场压根不收窄）。
+            -- snapshot.ours_normal 在认不出我们自己时会自动退回旧口径。
+            if snap.ours_normal then
                 sc.normals = sc.normals + dt
                 if sc.normals >= 0.3 then
-                    self.log.write('LOGIN stop (normal control back)')
-                    self.reset(); return nil
+                    -- 姿态已经正常，但本场见过收窄、镜头现在还窄着：很可能只是镜头还没交还。
+                    -- 实测（15:34 那局）姿态 3 比镜头变宽早约 2 游戏秒，原判据在这里就砍了，
+                    -- 剩下的走桥镜头按 1 倍速播完。给 NARROW_HOLD 游戏秒等镜头变宽；
+                    -- 超时仍按「姿态恢复」收工，低 FOV 玩家不会因此卡住。
+                    local still_narrow = sc.narrowed and fov and sc.fov_max > 0
+                                         and fov <= sc.fov_max * WIDE_RATIO
+                    if still_narrow then
+                        sc.hold = (sc.hold or 0) + dt * (instant and 1 or rate)
+                    else
+                        sc.hold = 0
+                    end
+                    if not still_narrow or sc.hold >= NARROW_HOLD then
+                        self.log.fmt('LOGIN stop (normal control back) fov %.3f of %.3f narrowed=%s ours=%s hold=%s',
+                                     fov or 0, sc.fov_max, tostring(sc.narrowed),
+                                     snap.ours_posture ~= nil and tostring(snap.ours_posture) or 'nil',
+                                     string.format('%.1f', sc.hold or 0))
+                        self.reset(); return nil
+                    end
                 end
             else
                 sc.normals = math.max(0, sc.normals - dt * 2)
+                sc.hold = 0
             end
         end
 
         -- 3. 走桥段自己的游戏秒上限（兜底，比原来的 45 真实秒短一个数量级）
-        if not instant and since_walk > WALK_CAP then
-            self.log.fmt('LOGIN stop (walk cap %ds game time)', WALK_CAP)
+        if not instant and since_walk > walk_cap then
+            self.log.fmt('LOGIN stop (walk cap %ds game time) fov %.3f of %.3f narrowed=%s normal=%d avatars=%d ours=%s',
+                         walk_cap, fov or 0, sc.fov_max, tostring(sc.narrowed), snap.normal, snap.avatars,
+                         snap.ours_posture ~= nil and tostring(snap.ours_posture) or 'nil')
             self.reset(); return nil
         end
 

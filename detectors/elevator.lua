@@ -6,7 +6,7 @@ local M = {}
 local WINDOW_LIMIT = 90      -- 全程自动播放，窗口按总窗走即可（原版是 15）
 local OBSERVE_LIMIT = 90     -- 从船加载算起的总观察窗
 local BOOST_CAP = 8
-local PREROLL = 6            -- 船加载后的这段时间先按电梯倍速推：平台要等一会儿才动
+local PREROLL = 2            -- 船加载后的这段时间先按电梯倍速推：平台要等一会儿才动
 local PROBE_SECONDS = 0.5    -- 探针：几何数字变了才记一行
 local MOVING = { 22, 23, 24, 25, 26 }   -- Lua 1-based；引擎节点 0-based
 
@@ -153,8 +153,11 @@ function M.new(settings, log)
             if requested == 2 then
                 return { mode = 'fast', speed = rate, reason = 'elevator-rise' }
             end
-            -- 平台要等一会儿才动，等位移确认会晚 1~2 秒：开局这几秒直接推
-            if snap.ship_at and (now - snap.ship_at) <= PREROLL then
+            -- 平台要等一会儿才动，等位移确认会晚 1~2 秒：开局这几秒直接推。
+            -- 但「登鹈鹕后退出房间」也会回到自己的船，没有电梯过场：姿态状态机不离开 0
+            -- 就说明这台电梯根本没启动，不能推，否则会在玩家自己的舰船上 4x 空转。
+            if snap.ship_at and (now - snap.ship_at) <= PREROLL
+                and snap.elevator_state and snap.elevator_state ~= 0 then
                 return { mode = 'fast', speed = rate, reason = 'elevator-early' }
             end
             return nil

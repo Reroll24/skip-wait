@@ -13,6 +13,11 @@ return {
       group = 'group.entry', mod_id = 'skipwait.settings' },
     { key = 'verbose', type = 'toggle', default = true,
       group = 'group.entry', mod_id = 'skipwait.settings' },
+    -- 数据源：auto=有 HD2Data 就用、没有就回落；engine=只用引擎；hub=优先 HD2Data 并提示回落
+    { key = 'backend', type = 'choice', default = 3, choices = { 'auto', 'engine', 'hub' },
+      group = 'group.entry', mod_id = 'skipwait.settings' },
+    { key = 'hud_prompt', type = 'toggle', default = true,
+      group = 'group.entry', mod_id = 'skipwait.settings' },
 
     -- 01 结算与电梯
     { key = 'debrief_multiplier', type = 'slider', default = 4, min = 1, max = 4, step = 1,
@@ -55,4 +60,15 @@ return {
     -- 05 鹈鹕起飞
     { key = 'pelican_solo', type = 'slider', default = 1, min = 1, max = 8, step = 1,
       group = 'group.pelican', mod_id = 'skipwait.pelican', gap = true },
+
+    -- 06 手动加速（在自家舰队上赶路用）
+    -- 按住：空格按住就加速，松开就停（is_down 本来就是电平，最稳）
+    -- 切换：按一下开、再按一下关
+    { key = 'manual_mode', type = 'choice', default = 1, choices = { 'hold', 'toggle' },
+      group = 'group.manual', mod_id = 'skipwait.manual', gap = true },
+    { key = 'manual_multiplier', type = 'slider', default = 3, min = 1, max = 8, step = 1,
+      group = 'group.manual', mod_id = 'skipwait.manual' },
+    -- 多人房里是否允许手动加速，默认开启；关掉后只在单人舰队上可用。
+    { key = 'manual_mp', type = 'toggle', default = true,
+      group = 'group.manual', mod_id = 'skipwait.manual' },
 }

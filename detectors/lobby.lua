@@ -8,6 +8,11 @@ local M = {}
 local SHIP = 1000
 local FTL_UNITS = 300
 local EMPTIED_EARLY = 0.25
+-- 这个外景世界「刚刚还是 FTL（≥300 单位）」的记忆窗口。
+-- 只用来排除 FTL 自己的到达镜头（世界从 584 缩到 23 那一下），也就是紧跟着的几秒。
+-- 实测 15:59:26：同一个世界 19 秒前当过 FTL（582 单位），之后再来当「加入队伍外景」（95 单位），
+-- 被原来 60 秒的记忆吞掉，整段没有加速。窗口必须跟 FTL 锁存的上限对齐，不能按分钟记。
+local FTL_MEMORY = 8
 
 local function main_entry(snap)
     for _, e in ipairs(snap.worlds) do
@@ -43,9 +48,9 @@ function M.new(settings, log)
         local d = snap.destroyer
         if not d or d.launch then self.reset(); return nil end
         if d.count >= FTL_UNITS then self.reset(); return nil end   -- 那是 FTL，交给 ftl.lua
-        -- 同一个世界可能先是 584 单位的 FTL，再缩成 23 单位的到达镜头：
-        -- 只有「刚刚还是大世界」的才算同一段 FTL，一分钟前的旧账不算
-        if d.big_at and (snap.now - d.big_at) < 60 then self.reset(); return nil end
+        -- 同一个世界可能先是 584 单位的 FTL，再缩成 23 单位的到达镜头：那几秒交给 ftl.lua。
+        -- 窗口只留 FTL_MEMORY 秒——世界对象会被复用，隔十几秒再来一次就是新的加入外景了。
+        if d.big_at and (snap.now - d.big_at) < FTL_MEMORY then self.reset(); return nil end
         local t = d.cannons_at
         if not t then self.reset(); return nil end
 

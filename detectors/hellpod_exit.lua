@@ -10,7 +10,7 @@
 -- 实测出舱后姿态是 16（偶尔 3/15/17），走不到 36，所以时间窗是主判据。
 local M = {}
 
-local MAP_FOV = 1.2      -- 投放地图镜头（实测 1.222）
+local MAP_FOV = 1.2       -- 投放地图镜头（实测 1.222）；绝对值可以：该镜头游戏写死，不随玩家 FOV 设置变
 local BACK_FOV = 1.15    -- 低于它就算离开了投放地图（正常 1.134、舱内特写 0.611）
 local EXIT_RUN = 4.5     -- 出舱动画约 3~4 游戏秒，留余量；到点必停
 local SETTLE = 3         -- 连续 3 次普查（约 0.6 秒）确认回到 36 才提前收工
@@ -131,8 +131,10 @@ function M.new(settings, log)
             return nil
         end
 
-        -- 人回到 36 且镜头正常：正常收工（实测常走不到，靠下面的时间窗兜底）
-        if mine == NORMAL and (fov == nil or fov < BACK_FOV) then
+        -- 人回到 36 且镜头离开投放地图：正常收工（实测常走不到，靠下面的时间窗兜底）。
+        -- 注意这里不能拿玩家视角去比 BACK_FOV：那是过场值，玩家把自己的 FOV 调宽后（实测 1.571）
+        -- 这条永远不成立。改成「不在投放地图上」的意思，仍然比的是过场镜头。
+        if mine == NORMAL and (fov == nil or fov < MAP_FOV) then
             self.normal = self.normal + 1
         else
             self.normal = 0

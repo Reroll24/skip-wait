@@ -15,9 +15,13 @@ local T = {
         ['group.ftl'] = '03 FTL 与队伍外景',
         ['group.hellpod'] = '04 空降舱',
         ['group.pelican'] = '05 鹈鹕起飞',
+        ['group.manual'] = '06 手动加速',
 
         ['lang.zh'] = '中文',
         ['lang.en'] = 'English',
+        ['lang.auto'] = '自动',
+        ['lang.engine'] = '仅引擎',
+        ['lang.hub'] = '优先 Hub',
 
         ['opt.language.label'] = '语言',
         ['opt.language.desc'] = '界面语言（本 mod 的设置菜单），切换后立即生效。',
@@ -26,6 +30,10 @@ local T = {
         ['opt.enabled.desc'] = '关闭后不做任何加速与跳过，并把时间步恢复 1x。',
         ['opt.verbose.label'] = '详细日志',
         ['opt.verbose.desc'] = '记录世界变动与电梯几何探针；反馈问题时请保持开启。',
+        ['opt.backend.label'] = '数据源',
+        ['opt.backend.desc'] = '自动 = 有 HD2 Data Hub 就用、没有就回落；仅引擎 = 不碰 Hub；优先 Hub = 优先用 Hub，读不到时回落并在日志里提示。',
+        ['opt.hud_prompt.label'] = '加速提示',
+        ['opt.hud_prompt.desc'] = '加速时在屏幕左下角显示当前倍速；跳过与结算快放同样适用。',
 
         ['opt.debrief_multiplier.label'] = '结算 · 快放倍数',
         ['opt.debrief_multiplier.desc'] = '任务结算画面的快放倍数（1 = 关闭）。结算由主机同步，只快放、不跳过。',
@@ -63,6 +71,15 @@ local T = {
 
         ['opt.pelican_solo.label'] = '鹈鹕起飞 · 快放倍数（单人）',
         ['opt.pelican_solo.desc'] = '任务结束上机到结算之间，仅单人时生效；这段由主机同步，多人不碰（1 = 关闭）。',
+        ['opt.manual_mode.label'] = '手动加速 · 触发方式',
+        ['opt.manual_mode.desc'] = '按住 = 按住快捷键时加速、松开就停；切换 = 按一下开、再按一下关。',
+        ['opt.manual_multiplier.label'] = '手动加速 · 倍速',
+        ['opt.manual_multiplier.desc'] = '在自家舰队上按快捷键开启的赶路加速（1 = 关闭）。进入空降舱或离开飞船会自动停。',
+        ['opt.manual_mp.label'] = '手动加速 · 允许多人房',
+        ['opt.manual_mp.desc'] = '多人房里是否允许手动加速（默认开启）。关掉后只有独自在舰队上时才能用；其他过场的加速不受影响。',
+        ['opt.manual_boost.label'] = '手动加速（空格）',
+        ['lang.hold'] = '按住',
+        ['lang.toggle'] = '切换',
     },
     en = {
         ['mod.name'] = 'Skip Wait',
@@ -73,9 +90,13 @@ local T = {
         ['group.ftl'] = '03 FTL & Squad Exterior',
         ['group.hellpod'] = '04 Hellpod',
         ['group.pelican'] = '05 Pelican Takeoff',
+        ['group.manual'] = '06 Manual boost',
 
         ['lang.zh'] = '中文',
         ['lang.en'] = 'English',
+        ['lang.auto'] = 'Auto',
+        ['lang.engine'] = 'Engine only',
+        ['lang.hub'] = 'Hub preferred',
 
         ['opt.language.label'] = 'Language',
         ['opt.language.desc'] = 'Language of this mod\'s settings menu. Applies immediately.',
@@ -84,6 +105,10 @@ local T = {
         ['opt.enabled.desc'] = 'Off means no speed-up and no skip; the time step returns to 1x.',
         ['opt.verbose.label'] = 'Verbose log',
         ['opt.verbose.desc'] = 'Logs world changes and the elevator geometry probe. Keep it on when reporting a problem.',
+        ['opt.backend.label'] = 'Data source',
+        ['opt.backend.desc'] = 'Auto = use HD2 Data Hub when present, fall back otherwise; Engine = never touch the Hub; Hub preferred = use the Hub first, fall back with a log warning.',
+        ['opt.hud_prompt.label'] = 'Speed indicator',
+        ['opt.hud_prompt.desc'] = 'Shows the current speed in the bottom-left corner while speeding up (skips and debrief speed-up included).',
 
         ['opt.debrief_multiplier.label'] = 'Debrief · speed',
         ['opt.debrief_multiplier.desc'] = 'Speed of the mission debrief screen (1 = off). The debrief is host-synced: speed only, never skipped.',
@@ -121,6 +146,15 @@ local T = {
 
         ['opt.pelican_solo.label'] = 'Pelican takeoff · speed (solo)',
         ['opt.pelican_solo.desc'] = 'Between boarding after a mission and the debrief, solo only; the host drives this segment, so multiplayer is untouched (1 = off).',
+        ['opt.manual_mode.label'] = 'Manual boost · trigger',
+        ['opt.manual_mode.desc'] = 'Hold = boost while the hotkey is held, stop on release; Toggle = press to start, press again to stop.',
+        ['opt.manual_multiplier.label'] = 'Manual boost · speed',
+        ['opt.manual_multiplier.desc'] = 'Speed of the hotkey boost you toggle on your own ship while walking around (1 = off). Stops automatically when you enter the pod or leave the ship.',
+        ['opt.manual_mp.label'] = 'Manual boost · allow in multiplayer',
+        ['opt.manual_mp.desc'] = 'Whether the manual boost works in a multiplayer squad (on by default). Off restricts it to the times you are alone on your ship; the cutscene speed-ups are unaffected.',
+        ['opt.manual_boost.label'] = 'Manual boost (Space)',
+        ['lang.hold'] = 'Hold',
+        ['lang.toggle'] = 'Toggle',
     },
 }
 

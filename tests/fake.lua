@@ -8,6 +8,7 @@ local KINDS = {
     marker3  = 'b91cc2ab0cfb2540',
     elevator = '02016f98826cc83c',
     camera   = '465f4895f3dc98d1',
+    cryo     = '5367951cd4da72d9',
     launch   = 'e93e9835bce95d4a',
     mapfloor = '96af7d6acb949f34',
     cannon   = '03544419135a9935',
@@ -62,7 +63,7 @@ function M.new()
     sr.Unit = {
         alive = function(u) return u.alive ~= false end,
         has_animation_state_machine = function(u)
-            return u.kind == KINDS.avatar or u.kind == KINDS.elevator
+            return u.kind == KINDS.avatar or u.kind == KINDS.elevator or u.kind == KINDS.cryo
         end,
         animation_get_state = function(u) return pack_state(u.state, u.layer0) end,
         num_scene_graph_items = function(u) return u.nodes and #u.nodes or 0 end,
@@ -78,7 +79,7 @@ function M.new()
         to_elements = function(v) return v[1], v[2], v[3] end,
     }
     sr.Camera = {
-        vertical_fov = function() return g.fov end,
+        vertical_fov = function(c) return (c.unit and c.unit.fov) or g.fov end,   -- 单台相机可以带自己的 fov
         world_position = function(c) return c.unit.pos or { 0, 0, 0 } end,
     }
     sr.Network = { game_session = function() return g.session end, peer_id = function() return 'me' end }
@@ -87,12 +88,13 @@ function M.new()
         game_session_host = function(s) return s.host end,
     }
 
-    -- players = 玩家总数（含自己）；1 或不设 = 单人
-    function g.set_players(n)
-        if not n or n <= 1 then g.session = nil; return end
+    -- players = 玩家总数（含自己）；不设 = 没有会话（读数全 nil）
+    -- host 默认是自己，测试里可以改成别人来模拟「在别人的船上」
+    function g.set_players(n, host)
+        if not n then g.session = nil; return end
         local peers = {}
         for i = 1, n do peers[i] = 'p' .. i end
-        g.session = { peers = peers, host = 'me' }
+        g.session = { peers = peers, host = host or 'me' }
     end
 
     g.sr = sr
@@ -120,9 +122,17 @@ function M.new()
             local floor = opt.floor or 5.0
             nodes[2], nodes[27] = floor, floor
             for i = 22, 26 do nodes[i] = floor - 1.0 + (opt.rise or 0) end
-            units[#units + 1] = { kind = KINDS.elevator, layer0 = 1, nodes = nodes, alive = true }
+            -- elev_state 是动画状态机第一个返回值：0 = 电梯没启动（自己的舰船），1 = 已启动
+            local elev_state = opt.elev_state
+            if elev_state == nil then elev_state = 1 end
+            units[#units + 1] = { kind = KINDS.elevator, layer0 = elev_state, nodes = nodes, alive = true }
         end
         if opt.camera then units[#units + 1] = { kind = KINDS.camera, alive = true, pos = { 0, 0, 0 } } end
+        -- 冷冻舱本体：cryo_state 是它状态机第 0 层的值（诊断探针用）
+        if opt.cryo then
+            units[#units + 1] = { kind = KINDS.cryo, layer0 = opt.cryo_state or 0, alive = true,
+                                  pos = opt.cryo_pos or { 0, 0, 0 } }
+        end
         if opt.cannon then units[#units + 1] = { kind = KINDS.cannon, alive = true } end
         if opt.launch then units[#units + 1] = { kind = KINDS.launch, alive = true } end
         if opt.mapfloor then units[#units + 1] = { kind = KINDS.mapfloor, alive = true } end

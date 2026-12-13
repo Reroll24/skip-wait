@@ -27,9 +27,12 @@ desktop.ini
 *.bak
 *.tmp
 
-# 发布页文案（Nexus / Ayaka，只留本地）/ store page copy stays local
-docs/nexus*
-docs/ayaka*
+# 本地文档 / local docs
+docs/local/
 
 # 内部笔记 / internal notes
 HANDOFF.md
+AGENTS.md
+
+# 本地运维脚本 / local ops scripts
+tools/ps/

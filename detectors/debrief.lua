@@ -8,6 +8,8 @@ local TRANSIT_LIMIT, CONFIRM_LIMIT, MAX_SAMPLE_GAP = 45, 1, 0.75
 local ARM_SECONDS = 2
 local RETURN_LIMIT = 90
 local SLOW = 2
+local PROBE_SECONDS = 2  -- verbose 下「为什么还没确认」的心跳间隔（真实秒）
+local EMPTY_MAX = 200    -- 结算空场景的单位上限：实测 96（旧的 64 太紧，整段结算从来没被加速过）
 
 local function new_gate(start)
     local g = { stage = 'armed', start = start, speed = 1 }
@@ -45,7 +47,7 @@ local function new_gate(start)
             return transition('done', now, 'session-limit')
         end
         local ship = s.markers >= 2
-        local empty = s.world and s.markers == 0 and s.avatars == 0 and s.units >= 1 and s.units <= 64
+        local empty = s.world and s.markers == 0 and s.avatars == 0 and s.units >= 1 and s.units <= EMPTY_MAX
         local mission = s.world and s.markers == 0 and s.avatars >= 1 and s.units >= 256
 
         if g.stage == 'fast' then
@@ -58,7 +60,9 @@ local function new_gate(start)
                 return transition('returnwatch', now, 'cap' .. tostring(cap) .. 's')
             end
         elseif g.stage == 'armed' then
-            if mission and s.normal > 0 then
+            -- 用「我们自己是不是可操作状态」而不是「任意人有姿态 36」：
+            -- 多人下 36 可能来自队友，单人下则永远等不到。
+            if mission and s.mine_normal then
                 g.mission_since = g.mission_since or now
                 if now - g.mission_since >= 5 then return transition('mission', now, 'avatar-normal-stable') end
             else
@@ -131,6 +135,7 @@ function M.new(settings, log)
             world = snap.world_index,
             markers = snap.markers, avatars = snap.avatars, units = snap.units,
             normal = snap.normal, boarding = snap.boarding, seated = snap.seated,
+            mine_normal = snap.ours_normal,
         }
         s.world = (snap.mode == 'none') and nil or snap.world_index
 
@@ -151,7 +156,25 @@ function M.new(settings, log)
         local requested, event = self.gate.step(now, s, cap)
         if event and event ~= self.last_event then
             self.last_event = event
-            self.log.fmt('DEBRIEF %s', event)
+            -- 带上当时的现场：判定被游戏更新打坏时，只看事件名分不清是"没场景"还是"场景变了形"
+            self.log.fmt('DEBRIEF %s [world=%s units=%d avatars=%d markers=%d normal=%d board=%d seat=%d]',
+                event, s.world and tostring(s.world) or 'nil', s.units, s.avatars, s.markers,
+                s.normal, s.boarding, s.seated)
+        end
+        -- verbose 下每隔 PROBE_SECONDS 记一次"为什么还没确认"：empty 判据要的是「世界换了 + 1~64 单位 + 无化身」
+        if self.log.verbose and self.gate then
+            local st = self.gate.stage
+            if st == 'seated' or st == 'transit' or st == 'confirming' then
+                if not self.probe_at or now - self.probe_at >= PROBE_SECONDS then
+                    self.probe_at = now
+                    local empty = s.world ~= nil and s.markers == 0 and s.avatars == 0
+                                  and s.units >= 1 and s.units <= EMPTY_MAX
+                    self.log.fmt('DEBRIEF probe stage=%s new-world=%s units=%d avatars=%d ' ..
+                        'markers=%d empty=%s seat-world=%s',
+                        st, tostring(s.world ~= self.gate.seat_world), s.units, s.avatars, s.markers,
+                        tostring(empty), self.gate.seat_world and tostring(self.gate.seat_world) or 'nil')
+                end
+            end
         end
         if self.gate.stage == 'done' then
             self.gate = nil
